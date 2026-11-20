@@ -16,16 +16,53 @@ public class HairBusinessBinaryMask {
 
     // ======================= ТОЧКА ВХОДА =======================
     public static void main(String[] args) throws IOException {
-        Input input   = readInput(IN_PATH);
-        Result result = calculate(input);
-        writeOutput(OUT_PATH, result);
+        int source   = readSourceChoice();
+        int choice   = readAlgorithmChoice();
+        Input input  = readInput(source);
+        RunResult r  = switch (choice) {
+            case 1 -> runBinaryMask(input);
+            case 2 -> runGreedy(input);
+            default -> null;
+        };
+        if (r == null) {
+            System.out.println("Неверный выбор алгоритма. Завершение.");
+            return;
+        }
+        writeOutput(OUT_PATH, r);
         System.out.println("Результат записан в " + OUT_PATH);
-        System.out.println("Максимальная сумма: " + result.bestMoney);
     }
     // ===========================================================
 
-    /** Чтение входных данных из txt-файла. */
-    private static Input readInput(Path path) throws IOException {
+    /** Выбор источника данных. */
+    private static int readSourceChoice() {
+        System.out.println("Откуда взять данные?");
+        System.out.println("  1 - из файла " + IN_PATH);
+        System.out.println("  2 - ввести в консоли");
+        return parseIntSafe(IO.readln("Ваш выбор: "));
+    }
+
+    /** Выбор алгоритма. */
+    private static int readAlgorithmChoice() {
+        System.out.println("Выберите алгоритм:");
+        System.out.println("  1 - битовые маски");
+        System.out.println("  2 - жадный алгоритм");
+        return parseIntSafe(IO.readln("Ваш выбор: "));
+    }
+
+    private static int parseIntSafe(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** Чтение данных из выбранного источника. */
+    private static Input readInput(int source) throws IOException {
+        return (source == 1) ? readInputFromFile(IN_PATH) : readInputFromConsole();
+    }
+
+    private static Input readInputFromFile(Path path) throws IOException {
         try (BufferedReader br = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             int n = Integer.parseInt(br.readLine().trim());
             int[] c = new int[n];
@@ -37,8 +74,17 @@ public class HairBusinessBinaryMask {
         }
     }
 
-    /** Перебор всех допустимых масок, подсчёт сумм и сортировка по убыванию. */
-    private static Result calculate(Input input) {
+    private static Input readInputFromConsole() {
+        int n = Integer.parseInt(IO.readln("Введите количество дней: ").trim());
+        int[] c = new int[n];
+        for (int i = 0; i < n; i++) {
+            c[i] = Integer.parseInt(IO.readln("День " + (i+1) + ": ").trim());
+        }
+        return new Input(n, c);
+    }
+
+    // ================== АЛГОРИТМ 1: БИТОВЫЕ МАСКИ ==================
+    private static RunResult runBinaryMask(Input input) {
         int n = input.n;
         int[] c = input.c;
 
@@ -63,24 +109,69 @@ public class HairBusinessBinaryMask {
 
             String bits = Integer.toBinaryString(mask);
             String reversed = new StringBuilder(bits).reverse().toString();
-            combos.add(new Combo(mask, reversed, money, daily));
+            combos.add(new Combo(reversed, money, daily));
 
-            if (money > bestMoney) {
-                bestMoney = money;
-            }
+            if (money > bestMoney) bestMoney = money;
         }
 
         combos.sort(Comparator.comparingLong((Combo cb) -> cb.sum).reversed());
-        return new Result(n, combos, bestMoney);
+        return new RunResult("битовые маски", n, c, bestMoney, combos);
     }
 
-    /** Вывод результата в Markdown-таблицу. */
-    private static void writeOutput(Path path, Result result) throws IOException {
+    // ================== АЛГОРИТМ 2: ЖАДНЫЙ ==================
+    private static RunResult runGreedy(Input input) {
+        int n = input.n;
+        int[] days = input.c;
+
+        int max = Integer.MIN_VALUE;
+        long sum = 0;
+        boolean[] sell = new boolean[n];
+        for (int i = n - 1; i >= 0; i--) {
+            if (days[i] > max) {
+                max = days[i];
+                sell[i] = true;
+            }
+            sum += max;
+        }
+
+        // Формируем одну «псевдокомбинацию» в том же формате, что и для масок
+        long[] daily = new long[n];
+        long length = 1;
+        for (int i = 0; i < n; i++) {
+            if (sell[i]) {
+                daily[i] = length * days[i];
+                length = 0;
+            }
+            length++;
+        }
+        StringBuilder bits = new StringBuilder();
+        for (int i = 0; i < n; i++) bits.append(sell[i] ? '1' : '0');
+
+        List<Combo> combos = List.of(new Combo(bits.toString(), sum, daily));
+        return new RunResult("жадный", n, days, sum, combos);
+    }
+
+    // ===================== ОБЩИЙ ВЫВОД =====================
+    private static void writeOutput(Path path, RunResult r) throws IOException {
+        // в консоль — краткий итог
+        System.out.println("Алгоритм: " + r.algorithm);
+        System.out.println("Максимальная сумма: " + r.bestSum);
+
+        // в файл — MD-таблица
         try (PrintWriter pw = new PrintWriter(Files.newBufferedWriter(path, StandardCharsets.UTF_8))) {
-            pw.println("1 = продавать, 0 = держать");
+            pw.println("# Результат: " + r.algorithm);
             pw.println();
-            writeTableHeader(pw, result.n);
-            writeTableRows(pw, result);
+            pw.println("Максимальная сумма: **" + r.bestSum + "**");
+            pw.println();
+            if ("битовые маски".equals(r.algorithm)) {
+                pw.println("1 = продавать, 0 = держать");
+                pw.println();
+            } else {
+                pw.println("_Показана одна траектория жадного алгоритма._");
+                pw.println();
+            }
+            writeTableHeader(pw, r.n);
+            writeTableRows(pw, r);
         }
     }
 
@@ -95,10 +186,10 @@ public class HairBusinessBinaryMask {
         pw.println(sep);
     }
 
-    private static void writeTableRows(PrintWriter pw, Result result) {
+    private static void writeTableRows(PrintWriter pw, RunResult r) {
         int idx = 1;
-        for (Combo cb : result.combos) {
-            String sumCell = (cb.sum == result.bestMoney)
+        for (Combo cb : r.combos) {
+            String sumCell = (cb.sum == r.bestSum)
                     ? cb.sum + " ⭐"
                     : String.valueOf(cb.sum);
 
@@ -106,23 +197,19 @@ public class HairBusinessBinaryMask {
             row.append("| ").append(idx)
                     .append(" | `").append(cb.bits).append("`")
                     .append(" | ").append(sumCell).append(" |");
-            for (long v : cb.daily) {
-                row.append(" ").append(v).append(" |");
-            }
+            for (long v : cb.daily) row.append(" ").append(v).append(" |");
             pw.println(row);
             idx++;
         }
     }
 
-    // ===================== ВСПОМОГАТЕЛЬНЫЕ КЛАССЫ =====================
+    // ===================== МОДЕЛИ =====================
     static class Combo {
-        int mask;
         String bits;
         long sum;
         long[] daily;
 
-        Combo(int mask, String bits, long sum, long[] daily) {
-            this.mask = mask;
+        Combo(String bits, long sum, long[] daily) {
             this.bits = bits;
             this.sum = sum;
             this.daily = daily;
@@ -139,15 +226,19 @@ public class HairBusinessBinaryMask {
         }
     }
 
-    static class Result {
+    static class RunResult {
+        String algorithm;
         int n;
+        int[] c;
+        long bestSum;
         List<Combo> combos;
-        long bestMoney;
 
-        Result(int n, List<Combo> combos, long bestMoney) {
+        RunResult(String algorithm, int n, int[] c, long bestSum, List<Combo> combos) {
+            this.algorithm = algorithm;
             this.n = n;
+            this.c = c;
+            this.bestSum = bestSum;
             this.combos = combos;
-            this.bestMoney = bestMoney;
         }
     }
 }
