@@ -40,3 +40,7 @@
 - [ ] Вирусы [`Задача`](https://acmp.ru/index.asp?main=task&id_task=951) |
 - [ ] Алхимия [`Задача`](https://acmp.ru/index.asp?main=task&id_task=743) | 
 - [ ] Банкомат |
+
+---
+- [ ] Калькулятор | [`Решение`] (src/ru/course/lesson02/Calculator.java)
+- [ ] Расчет расстояния между клетками |[`Решение`] (src/ru/course/lesson02/Kletka.java)
