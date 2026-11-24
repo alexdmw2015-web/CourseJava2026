@@ -42,5 +42,5 @@
 - [ ] Банкомат |
 
 ---
-- [ ] Калькулятор | [`Решение`] (src/ru/course/lesson02/Calculator.java)
-- [ ] Расчет расстояния между клетками |[`Решение`] (src/ru/course/lesson02/Kletka.java)
+- [ ] Калькулятор | [`Решение`](src/ru/course/lesson02/Calculator.java)
+- [ ] Расчет расстояния между клетками | [`Решение`](src/ru/course/lesson02/Kletka.java)
