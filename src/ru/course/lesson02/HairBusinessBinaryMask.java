@@ -179,7 +179,7 @@ public class HairBusinessBinaryMask {
         StringBuilder header = new StringBuilder("| # | Комбинация | Сумма |");
         StringBuilder sep    = new StringBuilder("|---|------------|-------|");
         for (int i = 0; i < n; i++) {
-            header.append(" День ").append(i).append(" |");
+            header.append(" День ").append(i+1).append(" |");
             sep.append("------|");
         }
         pw.println(header);
