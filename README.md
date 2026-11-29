@@ -47,4 +47,4 @@
 
 --- 
 ## Junit-тесты
-- [ ] Банкомат с тестами JUNIT | [`CashMachineTest`](BankomatTests/src/test/java/CashMachineTest.java)
+- [ ] Банкомат с тестами JUNIT | [`CashMachineTest`](BankomatTests)
