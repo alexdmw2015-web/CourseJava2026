@@ -48,3 +48,17 @@ src/ru/course/javaRush/
 # онлайн уроки
 src/ru/course/onlineVstrechi/
 /src/ru/course/lesson02/INPUT1.txt
+/BankomatTests/
+
+# Артефакты сборки Maven
+target/
+
+# Временные файлы Maven (при релизах)
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+
+# Настройки IntelliJ IDEA
+.idea/
+*.iml
+*.iws
