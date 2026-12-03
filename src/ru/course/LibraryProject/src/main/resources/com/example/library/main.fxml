@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.cell.PropertyValueFactory?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.example.library.ui.MainController"
+            prefWidth="1000" prefHeight="650">
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ: поиск, фильтр, кнопки -->
+    <top>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+
+            <TextField fx:id="searchField" promptText="Поиск по названию или автору..." HBox.hgrow="ALWAYS"/>
+            <ComboBox fx:id="categoryFilter" promptText="Категория" prefWidth="160"/>
+            <ComboBox fx:id="formatFilter" promptText="Формат" prefWidth="130"/>
+            <CheckBox fx:id="onlyReadCheck" text="Только прочитанные"/>
+            <Button fx:id="addBtn" text="+ Добавить"/>
+            <Button fx:id="deleteBtn" text="Удалить"/>
+        </HBox>
+    </top>
+
+    <!-- ЦЕНТР: список слева, карточка справа -->
+    <center>
+        <SplitPane dividerPositions="0.55">
+            <TableView fx:id="booksTable">
+<!--                <columns>-->
+<!--                    <TableColumn fx:id="colTitle" text="Название" prefWidth="220"/>-->
+<!--                    <TableColumn fx:id="colAuthor" text="Автор" prefWidth="150"/>-->
+<!--                    <TableColumn fx:id="colCategory" text="Категории" prefWidth="150"/>-->
+<!--                    <TableColumn fx:id="colProgress" text="Прогресс" prefWidth="180"/>-->
+<!--                </columns>-->
+
+                <columns>
+                    <TableColumn fx:id="colTitle" text="Название" prefWidth="220">
+                        <cellValueFactory>
+                            <PropertyValueFactory property="title"/>
+                        </cellValueFactory>
+                    </TableColumn>
+
+                    <TableColumn fx:id="colAuthor" text="Автор" prefWidth="150">
+                        <cellValueFactory>
+                            <PropertyValueFactory property="author"/>
+                        </cellValueFactory>
+                    </TableColumn>
+
+                    <TableColumn fx:id="colCategory" text="Категории" prefWidth="150">
+                        <cellValueFactory>
+                            <PropertyValueFactory property="categories"/>
+                        </cellValueFactory>
+                    </TableColumn>
+
+                    <TableColumn fx:id="colProgress" text="Прогресс" prefWidth="180">
+                        <cellValueFactory>
+                            <PropertyValueFactory property="progressText"/>
+                        </cellValueFactory>
+                    </TableColumn>
+                </columns>
+            </TableView>
+
+            <ScrollPane fitToWidth="true">
+                <VBox spacing="10">
+                    <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+
+                    <!-- Верх карточки: обложка + краткая инфо -->
+                    <HBox spacing="12">
+                        <StackPane prefWidth="150" prefHeight="210"
+                                   style="-fx-border-color: #ccc; -fx-background-color: #fafafa;">
+                            <ImageView fx:id="coverView" fitWidth="150" fitHeight="210" preserveRatio="true"/>
+                            <Label fx:id="coverPlaceholder" text="Нет обложки" style="-fx-text-fill: #999;"/>
+                        </StackPane>
+
+                        <VBox spacing="6" HBox.hgrow="ALWAYS">
+                            <Label fx:id="cardTitle" text="—" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+                            <Label fx:id="cardAuthor" text="—" style="-fx-font-size: 14px;"/>
+                            <Label fx:id="cardCategories" text=""/>
+                            <Label fx:id="cardFormat" text=""/>
+                            <Region VBox.vgrow="ALWAYS"/>
+                            <Label text="Прогресс:"/>
+                            <ProgressBar fx:id="progressBar" progress="0" maxWidth="Infinity"/>
+                            <Label fx:id="progressLabel" text="0 / 0 (0%)"/>
+                        </VBox>
+                    </HBox>
+
+                    <Separator/>
+
+                    <!-- Поля формы -->
+                    <GridPane hgap="10" vgap="8">
+                        <columnConstraints>
+                            <ColumnConstraints minWidth="120" prefWidth="130"/>
+                            <ColumnConstraints hgrow="ALWAYS"/>
+                        </columnConstraints>
+
+                        <Label text="Название:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="titleField" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                        <Label text="Автор:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="authorField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                        <Label text="Всего страниц:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <TextField fx:id="totalPagesField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                        <Label text="Прочитано:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <TextField fx:id="pagesReadField" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                        <Label text="Добавлена:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                        <DatePicker fx:id="addedDatePicker" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                        <Label text="Начал читать:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                        <DatePicker fx:id="startDatePicker" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+
+                        <Label text="Закончил:" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                        <DatePicker fx:id="endDatePicker" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+
+                        <Label text="Прочитана:" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
+                        <CheckBox fx:id="readCheck" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
+
+                        <Label text="Обложка (URL):" GridPane.rowIndex="8" GridPane.columnIndex="0"/>
+                        <TextField fx:id="coverUrlField" GridPane.rowIndex="8" GridPane.columnIndex="1"/>
+
+                        <Label text="Категории:" GridPane.rowIndex="9" GridPane.columnIndex="0"/>
+                        <TextField fx:id="categoriesField" promptText="через запятую"
+                                   GridPane.rowIndex="9" GridPane.columnIndex="1"/>
+
+                        <Label text="Формат:" GridPane.rowIndex="10" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="formatBox" GridPane.rowIndex="10" GridPane.columnIndex="1" maxWidth="Infinity"/>
+                    </GridPane>
+
+                    <HBox spacing="8" alignment="CENTER_RIGHT">
+                        <Button fx:id="cancelBtn" text="Отмена"/>
+                        <Button fx:id="saveBtn" text="Сохранить" defaultButton="true"/>
+                    </HBox>
+                    <!-- ТУТ ВСТАВЛЯЕМ НОВЫЙ РАЗДЕЛИТЕЛЬ И БЛОК С РЕЗЮМЕ -->
+                    <Separator/>
+
+                    <Label text="Краткое содержание:"
+                           style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                    <TextArea fx:id="cardSummaryArea"
+                              prefHeight="120"
+                              wrapText="true"
+                              editable="true"
+                              style="-fx-background-color: #f9f9f9; -fx-border-color: #ddd; -fx-border-radius: 4;"/>
+                    <!-- ДО СЮДА -->
+                    <HBox spacing="8" alignment="CENTER_LEFT" VBox.vgrow="NEVER">
+                        <Button fx:id="saveSummaryBtn" text="Сохранить резюме" style="-fx-background-color: #4a90e2; -fx-text-fill: white;"/>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+        </SplitPane>
+    </center>
+</BorderPane>

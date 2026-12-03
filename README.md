@@ -42,9 +42,9 @@
 - [ ] Банкомат |
 
 ---
-- [ ] Калькулятор | [`Решение`](src/ru/course/lesson02/Calculator.java)
-- [ ] Расчет расстояния между клетками | [`Решение`](src/ru/course/lesson02/Kletka.java)
+- [x] Калькулятор | [`Решение`](src/ru/course/lesson02/Calculator.java)
+- [x] Расчет расстояния между клетками | [`Решение`](src/ru/course/lesson02/Kletka.java)
 
 --- 
 ## Junit-тесты
-- [ ] Банкомат с тестами JUNIT | [`CashMachineTest`](BankomatTests)
+- [x] Банкомат с тестами JUNIT | [`CashMachineTest`](BankomatTests)
