@@ -51,5 +51,5 @@
 
 ---
 ## Учебный проект
-- [x] Библиотека / Читательский дневник | [`myLibrary`](src/ru/course/library_project)
+- [x] Библиотека / Читательский дневник | [`myLibrary`](library_project)
 ---
