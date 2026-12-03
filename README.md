@@ -48,3 +48,8 @@
 --- 
 ## Junit-тесты
 - [x] Банкомат с тестами JUNIT | [`CashMachineTest`](BankomatTests)
+
+---
+## Учебный проект
+- [x] Библиотека / Читательский дневник | [`myLibrary`](src/ru/course/library_project)
+---
