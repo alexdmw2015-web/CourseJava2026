@@ -30,13 +30,6 @@
     <center>
         <SplitPane dividerPositions="0.55">
             <TableView fx:id="booksTable">
-<!--                <columns>-->
-<!--                    <TableColumn fx:id="colTitle" text="Название" prefWidth="220"/>-->
-<!--                    <TableColumn fx:id="colAuthor" text="Автор" prefWidth="150"/>-->
-<!--                    <TableColumn fx:id="colCategory" text="Категории" prefWidth="150"/>-->
-<!--                    <TableColumn fx:id="colProgress" text="Прогресс" prefWidth="180"/>-->
-<!--                </columns>-->
-
                 <columns>
                     <TableColumn fx:id="colTitle" text="Название" prefWidth="220">
                         <cellValueFactory>
@@ -136,8 +129,7 @@
                         <Button fx:id="cancelBtn" text="Отмена"/>
                         <Button fx:id="saveBtn" text="Сохранить" defaultButton="true"/>
                     </HBox>
-                    <!-- ТУТ ВСТАВЛЯЕМ НОВЫЙ РАЗДЕЛИТЕЛЬ И БЛОК С РЕЗЮМЕ -->
-                    <Separator/>
+                     <Separator/>
 
                     <Label text="Краткое содержание:"
                            style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
@@ -146,10 +138,7 @@
                               wrapText="true"
                               editable="true"
                               style="-fx-background-color: #f9f9f9; -fx-border-color: #ddd; -fx-border-radius: 4;"/>
-                    <!-- ДО СЮДА -->
-                    <HBox spacing="8" alignment="CENTER_LEFT" VBox.vgrow="NEVER">
-                        <Button fx:id="saveSummaryBtn" text="Сохранить резюме" style="-fx-background-color: #4a90e2; -fx-text-fill: white;"/>
-                    </HBox>
+
                 </VBox>
             </ScrollPane>
         </SplitPane>

@@ -20,28 +20,15 @@ public class BookStorage {
     private final Path jsonFile;
     private final Path coversDir;
 
-//    public BookStorage() {
-//        String home = System.getProperty("user.home");
-//        this.dataDir = Paths.get(home, ".library-app");
-//        this.jsonFile = dataDir.resolve("library.json");
-//        this.coversDir = dataDir.resolve("media", "covers");
-//        try {
-//            Files.createDirectories(coversDir);
-//        } catch (IOException e) {
-//            throw new RuntimeException("Не удалось создать папку данных: " + dataDir, e);
-//        }
-//    }
-
-
     public BookStorage() {
         // Берем текущую рабочую папку (откуда запустили java -jar)
         String currentDir = System.getProperty("user.dir");
         this.dataDir = Paths.get(currentDir);
 
-        // Файл library.json будет прямо в этой папке
+        // Файл library.json прямо в этой папке
         this.jsonFile = dataDir.resolve("library.json");
 
-        // Папка media/covers тоже будет рядом с JAR
+        // Папка media/covers рядом с JAR
         this.coversDir = dataDir.resolve("media").resolve("covers");
 
         try {

@@ -8,13 +8,12 @@ import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.stage.Stage;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.*;
@@ -47,7 +46,6 @@ public class MainController {
     @FXML private ProgressBar progressBar;
     @FXML private Label progressLabel;
 
-
     // --- поля формы ---
     @FXML private TextField titleField;
     @FXML private TextField authorField;
@@ -62,15 +60,19 @@ public class MainController {
     @FXML private ComboBox<String> formatBox;
     @FXML private Button saveBtn;
     @FXML private Button cancelBtn;
-    // --- добавлено summary
     @FXML private TextArea cardSummaryArea;
-    @FXML private Button saveSummaryBtn;
 
     private final BookStorage storage = new BookStorage();
     private final ObservableList<Book> allBooks = FXCollections.observableArrayList();
-    private Book current; // null = создание
+    private Book current; // null = создание новой книги
+
+    // предохранитель: слушатель выделения не реагирует на программную смену выделения
+    private boolean suppressSelectionListener = false;
 
     private static final String ALL = "Все";
+
+    /** Что делать с несохранёнными изменениями. */
+    private enum UnsavedAction { SAVE, DISCARD, STAY }
 
     @FXML
     public void initialize() {
@@ -79,57 +81,130 @@ public class MainController {
         setupFilters();
         setupFormListeners();
         setupButtons();
+        setupSelectionListener();
+        setupCloseGuard();
 
-        // выбор книги в таблице
-        booksTable.getSelectionModel().selectedItemProperty().addListener(
-                (obs, old, book) -> {
-                    current = book;
-                    if (book == null) clearForm();
-                    else fillForm(book);
-                });
-
-        // формат по умолчанию
         formatBox.setItems(FXCollections.observableArrayList("бумажная", "электронная", "аудио"));
         formatBox.setValue("бумажная");
-
-        saveSummaryBtn.setOnAction(event -> saveCurrentBookSummary());
     }
 
-    private void saveCurrentBookSummary() {
-        if (current == null) {
-            return;
+    // ================= КАРАНТИН НЕСОХРАНЁННЫХ ИЗМЕНЕНИЙ =================
+
+    /** Есть ли изменения относительно книги b (b == null — черновик новой книги). */
+    private boolean isFormDirty(Book b) {
+        if (b == null) {
+            // черновик новой книги: «грязная», если заполнено хоть что-то значимое
+            return !safe(titleField.getText()).isEmpty()
+                    || !safe(authorField.getText()).isEmpty()
+                    || !cardSummaryArea.getText().isBlank();
         }
+        return !Objects.equals(safe(titleField.getText()), safe(b.getTitle()))
+                || !Objects.equals(safe(authorField.getText()), safe(b.getAuthor()))
+                || parseIntSafe(totalPagesField.getText()) != b.getTotalPages()
+                || parseIntSafe(pagesReadField.getText()) != b.getPagesRead()
+                || !Objects.equals(addedDatePicker.getValue(), parseDate(b.getAddedDate()))
+                || !Objects.equals(startDatePicker.getValue(), parseDate(b.getStartDate()))
+                || !Objects.equals(endDatePicker.getValue(), parseDate(b.getEndDate()))
+                || readCheck.isSelected() != b.isRead()
+                || !Objects.equals(safe(coverUrlField.getText()), safe(b.getCoverUrl()))
+                || !Objects.equals(parseTags(categoriesField.getText()),
+                b.getCategories() == null ? new ArrayList<>() : b.getCategories())
+                || !Objects.equals(formatBox.getValue(), b.getFormat())
+                || !Objects.equals(cardSummaryArea.getText(),
+                b.getSummary() == null ? "" : b.getSummary());
+    }
 
-        String newSummary = cardSummaryArea.getText();
-        current.setSummary(newSummary); // обновляем модель
+    /**
+     * Единая точка проверки перед любой потерей формы: смена выделения в таблице,
+     * «Отмена», «+ Добавить», «Удалить», закрытие окна.
+     *
+     * @param contextBook книга, с которой сверять поля (null — черновик новой)
+     * @return SAVE — пользователь просит сохранить (saveForm уже вызван),
+     *         DISCARD — можно затирать форму,
+     *         STAY — пользователь остался редактировать, продолжать нельзя.
+     */
+    private UnsavedAction quarantineUnsaved(Book contextBook) {
+        if (!isFormDirty(contextBook)) return UnsavedAction.DISCARD;
 
-        // ГЛАВНОЕ: сохраняем всю коллекцию в JSON
-        storage.save(allBooks);
+        ButtonType save = new ButtonType("Сохранить", ButtonBar.ButtonData.OK_DONE);
+        ButtonType discard = new ButtonType("Не сохранять", ButtonBar.ButtonData.NO);
+        ButtonType stay = new ButtonType("Остаться", ButtonBar.ButtonData.CANCEL_CLOSE);
 
-        System.out.println("Резюме сохранено в JSON: " + (newSummary.isBlank() ? "(пусто)" : newSummary));
+        String name = (contextBook != null && contextBook.getTitle() != null && !contextBook.getTitle().isBlank())
+                ? "«" + contextBook.getTitle() + "»"
+                : "новой книги";
+
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
+                "В карточке " + name + " есть несохранённые изменения.",
+                save, discard, stay);
+        alert.setHeaderText(null);
+        alert.setTitle("Несохранённые изменения");
+
+        Optional<ButtonType> choice = alert.showAndWait();
+        if (choice.isEmpty() || choice.get() == stay) return UnsavedAction.STAY;
+        if (choice.get() == save) {
+            current = contextBook;
+            saveForm();
+            return UnsavedAction.SAVE;
+        }
+        return UnsavedAction.DISCARD;
+    }
+
+    // ================= LISTENERS =================
+
+    private void setupSelectionListener() {
+        booksTable.getSelectionModel().selectedItemProperty().addListener((obs, old, book) -> {
+            if (suppressSelectionListener) return;
+
+            if (old != null && isFormDirty(old)) {
+                UnsavedAction action = quarantineUnsaved(old);
+                switch (action) {
+                    case STAY -> {
+                        suppressSelectionListener = true;
+                        booksTable.getSelectionModel().select(old);
+                        suppressSelectionListener = false;
+                        return;
+                    }
+                    case SAVE -> { return; } // saveForm уже вызван внутри карантина
+                    case DISCARD -> { /* форма перезаполнится новой книгой */ }
+                }
+            }
+            current = book;
+            if (book == null) clearForm();
+            else fillForm(book);
+        });
+    }
+
+
+    /** Перехват закрытия окна: спросить про несохранённые изменения. */
+    private void setupCloseGuard() {
+        booksTable.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) return;
+            newScene.windowProperty().addListener((o, oldWin, newWin) -> {
+                if (newWin instanceof Stage stage) {
+                    stage.setOnCloseRequest(e -> {
+                        UnsavedAction action = quarantineUnsaved(current);
+                        switch (action) {
+                            case STAY -> e.consume();   // окно остаётся открытым
+                            case SAVE -> saveForm();    // сохранили — окно закроется само
+                            case DISCARD -> { /* окно закроется, изменения пропадут */ }
+                        }
+                    });
+                }
+            });
+        });
     }
 
     // ================= TABLE =================
 
     private void setupTable() {
-//        colTitle.setCellValueFactory(new PropertyValueFactory<>("title"));
-//        colAuthor.setCellValueFactory(new PropertyValueFactory<>("author"));
-//
-//        colCategory.setCellValueFactory(cd ->
-//                new javafx.beans.property.SimpleStringProperty(
-//                        String.join(", ", cd.getValue().getCategories())));
-
-        // Вместо PropertyValueFactory используем явную лямбду
-        colTitle.setCellValueFactory(cd -> new javafx.beans.property.SimpleStringProperty(cd.getValue().getTitle()));
-        colAuthor.setCellValueFactory(cd -> new javafx.beans.property.SimpleStringProperty(cd.getValue().getAuthor()));
-
+        colTitle.setCellValueFactory(cd ->
+                new javafx.beans.property.SimpleStringProperty(cd.getValue().getTitle()));
+        colAuthor.setCellValueFactory(cd ->
+                new javafx.beans.property.SimpleStringProperty(cd.getValue().getAuthor()));
         colCategory.setCellValueFactory(cd ->
                 new javafx.beans.property.SimpleStringProperty(
                         String.join(", ", cd.getValue().getCategories())));
-
-        colProgress.setCellValueFactory(cd ->
-                new SimpleDoubleProperty(cd.getValue().getProgress()));
-
         colProgress.setCellValueFactory(cd ->
                 new SimpleDoubleProperty(cd.getValue().getProgress()));
 
@@ -159,25 +234,8 @@ public class MainController {
         booksTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
-//    private void loadData() {
-//        allBooks.setAll(storage.load());
-//    }
-
     private void loadData() {
         allBooks.setAll(storage.load());
-
-        // 👇 ДОБАВЬ ЭТО ДЛЯ ОТЛАДКИ
-        System.out.println("=== ОТЛАДКА ТАБЛИЦЫ ===");
-        System.out.println("Всего книг в памяти: " + allBooks.size());
-        if (!allBooks.isEmpty()) {
-            Book first = allBooks.get(0);
-            System.out.println("Первая книга: \"" + first.getTitle() + "\" автор: " + first.getAuthor());
-            System.out.println("Категории первой книги: " + first.getCategories());
-            System.out.println("Прогресс первой книги: " + first.getProgressPercent() + "%");
-        } else {
-            System.out.println("⚠️ Список книг ПУСТ! Проверь BookStorage и файл данных.");
-        }
-        System.out.println("=======================");
     }
 
     // ================= FILTERS =================
@@ -229,18 +287,15 @@ public class MainController {
                 .filter(b -> !onlyRead || b.isRead())
                 .collect(Collectors.toList());
 
-
         booksTable.setItems(FXCollections.observableArrayList(filtered));
     }
 
     // ================= FORM =================
 
     private void setupFormListeners() {
-        // живой пересчёт прогресса
         totalPagesField.textProperty().addListener((o, a, b) -> recalcProgressPreview());
         pagesReadField.textProperty().addListener((o, a, b) -> recalcProgressPreview());
 
-        // обновление превью обложки при вводе URL
         coverUrlField.focusedProperty().addListener((o, was, is) -> {
             if (!is) loadCoverPreview(coverUrlField.getText());
         });
@@ -256,9 +311,8 @@ public class MainController {
 
     private void setupButtons() {
         addBtn.setOnAction(e -> {
-            current = null;
-            booksTable.getSelectionModel().clearSelection();
-            clearForm();
+            if (quarantineUnsaved(current) == UnsavedAction.STAY) return;
+            resetEditingState();
             titleField.requestFocus();
         });
 
@@ -267,10 +321,18 @@ public class MainController {
         saveBtn.setOnAction(e -> saveForm());
 
         cancelBtn.setOnAction(e -> {
-            current = null;
-            booksTable.getSelectionModel().clearSelection();
-            clearForm();
+            if (quarantineUnsaved(current) == UnsavedAction.STAY) return;
+            resetEditingState();
         });
+    }
+
+    /** Сброс редактирования: снять выделение без срабатывания слушателя, очистить форму. */
+    private void resetEditingState() {
+        suppressSelectionListener = true;
+        booksTable.getSelectionModel().clearSelection();
+        suppressSelectionListener = false;
+        current = null;
+        clearForm();
     }
 
     private void fillForm(Book b) {
@@ -286,21 +348,17 @@ public class MainController {
         categoriesField.setText(b.getCategories() == null ? "" : String.join(", ", b.getCategories()));
         formatBox.setValue(b.getFormat() == null ? "бумажная" : b.getFormat());
 
-        // шапка карточки
         cardTitle.setText(b.getTitle());
         cardAuthor.setText(b.getAuthor());
         cardCategories.setText("Категории: " + (b.getCategories() == null ? "" : String.join(", ", b.getCategories())));
         cardFormat.setText("Формат: " + (b.getFormat() == null ? "" : b.getFormat()));
-        // Заполняем резюме
+
         String summary = b.getSummary();
         if (summary == null || summary.isBlank()) {
-            cardSummaryArea.clear(); // просто очищаем, без заглушки
+            cardSummaryArea.clear();
         } else {
             cardSummaryArea.setText(summary);
         }
-
-// Временно вместо логики с summary
-//        cardSummaryArea.setText("ТЕСТ: блок виден, верстка ОК");
 
         recalcProgressPreview();
         loadCoverPreview(b.getCoverUrl());
@@ -352,14 +410,13 @@ public class MainController {
         b.setCoverUrl(safe(coverUrlField.getText()));
         b.setCategories(parseTags(categoriesField.getText()));
         b.setFormat(formatBox.getValue());
+        b.setSummary(cardSummaryArea.getText()); // резюме сохраняется основной кнопкой
 
-        // авто-логика "прочитана"
         if (b.getTotalPages() > 0 && b.getPagesRead() >= b.getTotalPages()) {
             b.setRead(true);
             if (b.getEndDate() == null) b.setEndDate(LocalDate.now().toString());
         }
 
-        // кэшируем обложку (если URL задан) — не критично при ошибке
         if (!b.getCoverUrl().isBlank()) {
             try {
                 Path cached = storage.cacheCover(b.getCoverUrl());
@@ -379,13 +436,14 @@ public class MainController {
         refreshFilterOptions();
         applyFilter();
         booksTable.refresh();
-        current = null;
-        clearForm();
+        resetEditingState();
     }
 
     private void deleteSelected() {
         Book sel = booksTable.getSelectionModel().getSelectedItem();
         if (sel == null) return;
+
+        if (quarantineUnsaved(current) == UnsavedAction.STAY) return;
 
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                 "Удалить книгу \"" + sel.getTitle() + "\"?",
@@ -397,8 +455,7 @@ public class MainController {
         storage.save(allBooks);
         refreshFilterOptions();
         applyFilter();
-        current = null;
-        clearForm();
+        resetEditingState();
     }
 
     // ================= COVER =================
@@ -410,7 +467,7 @@ public class MainController {
             return;
         }
         try {
-            Image img = new Image(url, true); // фоновая загрузка
+            Image img = new Image(url, true);
             img.errorProperty().addListener((o, a, isError) -> {
                 if (isError) {
                     coverView.setImage(null);

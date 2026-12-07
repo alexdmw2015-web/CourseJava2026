@@ -34,7 +34,7 @@ public class Book {
         this.id = id;
     }
 
-    // Конструктор с резюме (удобно для тестов и ручного создания)
+    // Конструктор с резюме (для тестов и ручного создания)
     public Book(String title, String author, String summary) {
         this.id = UUID.randomUUID().toString();
         this.title = title;
